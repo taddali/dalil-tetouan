@@ -669,6 +669,13 @@ def policy_body(cfg, places):
 </article></section></div>""")
 
 
+def fmt_ts(v):
+    v = str(v or "")
+    if "T" in v:
+        v = v.split("+")[0].split("Z")[0].replace("T", " ")[:16]
+    return v
+
+
 def garde_body(cfg, garde, today):
     bp = base_path(cfg)
     phone = cfg.get("garde_phone", "")
@@ -693,7 +700,7 @@ def garde_body(cfg, garde, today):
                  'ولذلك نفضّل أن نقول «لا نعرف» بدل أن نعرض لائحة الأمس على أنها لائحة اليوم.</p>'
                  '<p class="small muted">آخر تاريخ تحقق: %s%s</p>%s</div>'
                  % (ltr(last) if last else "لا يوجد",
-                    (" · آخر فحص: " + ltr(garde.get("checked_at", ""))) if garde.get("checked_at") else "",
+                    (" · آخر فحص: " + ltr(fmt_ts(garde.get("checked_at", "")))) if garde.get("checked_at") else "",
                     ('<p class="small">المصدر الوحيد الذي يضبط الحراسة محليا هو نقابة صيادلة تطوان، ولا تسمح مصادرنا الإلكترونية '
                      'بإعادة نشر لوائحها. لذلك نعطي رقم النقابة مباشرة.</p>') ))
     return (hero(cfg, "صيدليات الحراسة اليوم", "لائحة حراسة تطوان تُضبط يوميا من طرف نقابة الصيادلة. ننشرها فقط بعد التحقق، ونقول بوضوح حين لا نتحقق.",
