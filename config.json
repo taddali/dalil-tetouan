@@ -147,5 +147,7 @@
         "خدمات إنترنت"
       ]
     }
-  ]
+  ],
+  "counter_endpoint": "",
+  "numbers_secret": ""
 }
