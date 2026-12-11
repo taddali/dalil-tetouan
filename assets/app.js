@@ -163,7 +163,31 @@
     });
   }
 
-  function init() { initSearch(); initGarde(); initSubmit(); }
+
+  /* ------------------------------ عدّاد النقرات ---------------------------- */
+  function initCounter() {
+    var ep = document.body.getAttribute('data-counter') || '';
+    if (!ep) return;                       /* غير مفعّل: لا نرسل شيئا */
+    var dnt = navigator.doNotTrack === '1' || window.doNotTrack === '1';
+    if (dnt) return;
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest ? e.target.closest('[data-evt]') : null;
+      if (!a) return;
+      var b = a.getAttribute('data-biz'), t = a.getAttribute('data-evt');
+      if (!b || !t) return;
+      var body = JSON.stringify({ b: b, t: t });
+      try {
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon(ep.replace(/\/$/, '') + '/hit', new Blob([body], { type: 'text/plain;charset=UTF-8' }));
+        } else {
+          fetch(ep.replace(/\/$/, '') + '/hit', { method: 'POST', body: body, keepalive: true,
+            headers: { 'content-type': 'text/plain;charset=UTF-8' } });
+        }
+      } catch (err) { /* العدّاد لا يعطّل الرابط أبدا */ }
+    }, true);
+  }
+
+  function init() { initSearch(); initGarde(); initSubmit(); initCounter(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
