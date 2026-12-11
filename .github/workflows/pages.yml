@@ -2,6 +2,8 @@ name: بناء ونشر دليل تطوان
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 5 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,8 +20,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: سحب أرقام العدّاد
+        if: ${{ secrets.STATS_ENDPOINT != '' }}
+        env:
+          STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
+        run: python tools/stats.py "${{ secrets.STATS_ENDPOINT }}"
       - name: بناء الموقع
         run: python build.py
+        env:
+          NUMBERS_SECRET: ${{ secrets.NUMBERS_SECRET }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
