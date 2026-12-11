@@ -18,6 +18,8 @@ import datetime as dt
 import html
 import json
 import re
+import hashlib
+import hmac
 import shutil
 import sys
 from pathlib import Path
@@ -38,6 +40,8 @@ DEFAULT_CFG = {
     "contact_email": "",
     "stale_after_days": 90,
     "weekly_call_budget": 9,
+    "counter_endpoint": "",
+    "numbers_secret": "",
     "garde_phone": "",
     "garde_phone_display": "",
     "categories": [],
@@ -314,7 +318,7 @@ def page(cfg, title, desc, path, body, ld=None, noindex=False, body_class=""):
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{bp}/assets/styles.css">
 {head_ld}</head>
-<body class="{esc(body_class)}">
+<body class="{esc(body_class)}" data-counter="{esc(cfg.get("counter_endpoint", ""))}">
 <a class="skip" href="#main">تجاوز إلى المحتوى</a>
 <header class="site-head">
   <div class="wrap head-in">
@@ -343,6 +347,7 @@ def page(cfg, title, desc, path, body, ld=None, noindex=False, body_class=""):
       <a href="{bp}/offers/">العروض والتخفيضات</a>
       <a href="{bp}/garde/">صيدليات الحراسة</a>
       <a href="{bp}/submit/">إضافة نشاط أو تصحيح بيانات</a>
+      <a href="{bp}/numbers/">أرقام النشاط</a>
     </div>
     <div>
       <b>البيانات والتواصل</b>
@@ -385,10 +390,10 @@ def biz_card(cfg, p):
     msg = "السلام عليكم، وصلت إلى %s عبر دليل تطوان" % p["name_ar"]
     acts = []
     if p["tel"]:
-        acts.append('<a class="btn btn-ghost btn-sm" href="%s" aria-label="اتصل بـ %s">%s</a>'
-                    % (esc(tel_href(p["phones"][0])), esc(p["name_ar"]), icon("phone")))
-        acts.append('<a class="btn btn-wa btn-sm" href="%s" target="_blank" rel="noopener" aria-label="واتساب %s">%s</a>'
-                    % (esc(wa_href(p["phones"][0], msg)), esc(p["name_ar"]), icon("wa")))
+        acts.append('<a class="btn btn-ghost btn-sm" data-biz="%s" data-evt="call" href="%s" aria-label="اتصل بـ %s">%s</a>'
+                    % (p["id"], esc(tel_href(p["phones"][0])), esc(p["name_ar"]), icon("phone")))
+        acts.append('<a class="btn btn-wa btn-sm" data-biz="%s" data-evt="wa" href="%s" target="_blank" rel="noopener" aria-label="واتساب %s">%s</a>'
+                    % (p["id"], esc(wa_href(p["phones"][0], msg)), esc(p["name_ar"]), icon("wa")))
     return ('<article class="biz">'
             '<div class="chips">%s</div>'
             '<h3><a href="%s/p/%s/">%s</a></h3>'
@@ -529,10 +534,10 @@ def business_body(cfg, p, places_all):
     vdate = ltr(p["vdate"].isoformat(), 1) if p["vdate"] else "غير مسجل"
     side_btns = []
     if p["tel"]:
-        side_btns.append('<a class="btn btn-wa" href="%s" target="_blank" rel="noopener">%s واتساب</a>'
-                         % (esc(wa_href(p["phones"][0], msg)), icon("wa")))
-        side_btns.append('<a class="btn btn-ghost" href="%s">%s اتصال</a>'
-                         % (esc(tel_href(p["phones"][0])), icon("phone")))
+        side_btns.append('<a class="btn btn-wa" data-biz="%s" data-evt="wa" href="%s" target="_blank" rel="noopener">%s واتساب</a>'
+                         % (p["id"], esc(wa_href(p["phones"][0], msg)), icon("wa")))
+        side_btns.append('<a class="btn btn-ghost" data-biz="%s" data-evt="call" href="%s">%s اتصال</a>'
+                         % (p["id"], esc(tel_href(p["phones"][0])), icon("phone")))
     else:
         side_btns.append('<p class="small muted">لا يوجد رقم معلن لهذا النشاط.</p>')
     if p["website"]:
@@ -560,7 +565,7 @@ def business_body(cfg, p, places_all):
 <div class="panel"><h2>مواعيد العمل</h2>{hours_table(p)}</div>
 <div class="panel"><h2>الموقع والمصدر</h2>
   <p>{esc(p['address'] or p['neighborhood'] or 'تطوان')}</p>
-  <a class="btn btn-ghost btn-sm" href="{esc(maps)}" target="_blank" rel="noopener">{icon('pin')} افتح في خرائط جوجل</a>
+  <a class="btn btn-ghost btn-sm" data-biz="{p['id']}" data-evt="map" href="{esc(maps)}" target="_blank" rel="noopener">{icon('pin')} افتح في خرائط جوجل</a>
   <p class="small muted src-line">المصدر: {src} · تاريخ المراجعة: {vdate}</p>
 </div>
 {('<div class="section"><div class="section-head"><div><h2>أنشطة مشابهة</h2></div></div><div class="grid">%s</div></div>' % "".join(biz_card(cfg, x) for x in related)) if related else ''}
@@ -729,6 +734,56 @@ def garde_body(cfg, garde, today):
 </section></div>""")
 
 
+def owner_token(cfg, pid):
+    secret = cfg.get("numbers_secret", "")
+    if not secret:
+        return ""
+    return hmac.new(secret.encode("utf-8"), pid.encode("utf-8"), hashlib.sha256).hexdigest()[:20]
+
+
+def numbers_body(cfg, stats, places):
+    live = bool(cfg.get("counter_endpoint"))
+    state = ("العدّاد مفعّل ويجمع النقرات." if live else
+             "العدّاد مبني ولم يُفعّل بعد: لا تُرسل أي نقرة ولا يُحمّل أي سكربت من طرف ثالث.")
+    return (hero(cfg, "أرقام النشاط", "ماذا جلب لك دليلك: نقرات الاتصال والواتساب والخريطة، بلا أسماء ولا تتبع.", small=True)
+            + f"""<div class="wrap"><section class="section"><article class="panel prose">
+<h2>ما الذي نعدّه</h2>
+<p>ثلاثة أزرار فقط: «اتصال»، «واتساب»، «افتح في خرائط جوجل». كل نقرة تُسجل كعدّاد واحد للنشاط في ذلك اليوم.</p>
+<h2>ما لا نجمعه</h2>
+<ul>
+<li>لا كوكيز، ولا معرّف زائر، ولا بصمة متصفح.</li>
+<li>لا نخزّن عنوان IP ولا نستنتج منه الموقع. الخادم لا يحفظه.</li>
+<li>لا نعرف من أنت حين تنقر، ولا نستطيع إعادة بناء زيارة فرد.</li>
+<li>لا سكربت تحليلات خارجي في الصفحة: العدّاد عندنا.</li>
+</ul>
+<h2>الحالة الآن</h2>
+<p>{state}</p>
+<h2>ماذا يرى صاحب النشاط</h2>
+<p>صفحة أرقام خاصة بنشاطه، على رابط لا يُخمَّن، تُظهر مجموع النقرات لكل زر. لا يظهر فيها أي شيء عن الزوار، ولا تُفهرس في محركات البحث.</p>
+<h2>قبل أن تدفع</h2>
+<p>لا يوجد في هذا الموقع أي سعر ولا أي طلب دفع. الأرقام هنا مجانية وتُعطى لكل نشاط منشور. أي اتفاق على ظهور مدفوع يتم مع صاحب الدليل مباشرة، خارج الموقع.</p>
+<h2>طلب أرقامك</h2>
+<p>راسل <a href="mailto:{esc(cfg.get('contact_email',''))}">{esc(cfg.get('contact_email',''))}</a> من بريد النشاط أو اذكر رقمه المعلن، ونرسل لك رابط صفحة أرقامك.</p>
+</article></section></div>""")
+
+
+def owner_numbers_body(cfg, p, st):
+    bp = base_path(cfg)
+    rows = [("اتصال", st.get("call", 0)), ("واتساب", st.get("wa", 0)), ("خريطة", st.get("map", 0))]
+    total = sum(v for _, v in rows)
+    cells = "".join('<tr><th scope="row">%s</th><td class="num">%s</td></tr>' % (esc(k), v) for k, v in rows)
+    return (hero(cfg, "أرقام " + esc(p["name_ar"]), "هذه الصفحة خاصة بهذا النشاط. لا تُفهرس ولا تظهر في البحث.", small=True)
+            + f"""<div class="wrap"><section class="section">
+<div class="panel"><h2>المجموع: {total} نقرة</h2>
+<table class="hours"><tbody>{cells}</tbody></table>
+<p class="small muted">نقرات مجمّعة بلا أي معطى شخصي. قد تتضمن نقراتك أنت أثناء التجربة.</p></div>
+<div class="panel" style="margin-top:12px"><h2>ما تعنيه هذه الأرقام</h2>
+<p>نقرة اتصال أو واتساب تعني أن شخصا أراد التواصل معك من هذه الصفحة. لا تعني أنه اتصل فعلا ولا أنه زبون.</p>
+<p><a class="btn btn-ghost btn-sm" href="{bp}/p/{p['id']}/">صفحة النشاط</a>
+<a class="btn btn-ghost btn-sm" href="{bp}/numbers/">كيف نعدّ</a></p></div>
+</section></div>""")
+
+
 def submit_body(cfg):
     bp = base_path(cfg)
     cats = "".join('<option value="%s">%s</option>' % (esc(c["name"]), esc(c["name"])) for c in cfg["categories"])
@@ -798,6 +853,9 @@ def main():
         cfg.update(json.loads(cfg_path.read_text(encoding="utf-8")))
     if args.local:
         cfg["base_url"] = ""
+    import os
+    if os.environ.get("NUMBERS_SECRET"):
+        cfg["numbers_secret"] = os.environ["NUMBERS_SECRET"]
 
     warnings = []
     warn = warnings.append
@@ -864,6 +922,26 @@ def main():
                 **({"telephone": "+" + p["tel"]} if p["tel"] else {}),
                 **({"sameAs": p["website"]} if p["website"] else {})}))
 
+    stats = {}
+    if (ROOT / "stats.json").exists():
+        try:
+            stats = json.loads((ROOT / "stats.json").read_text(encoding="utf-8"))
+        except ValueError:
+            warn("stats.json غير صالح — تُعرض صفحة الأرقام بلا بيانات")
+    write("numbers/index.html", page(cfg, "أرقام النشاط — دليل تطوان",
+                                     "ما نعدّه لكل نشاط: نقرات الاتصال والواتساب والخريطة، بلا كوكيز ولا معطى شخصي.",
+                                     "/numbers/", numbers_body(cfg, stats, places)))
+    made = 0
+    for p in places:
+        st = (stats.get("items") or {}).get(p["id"])
+        tok = owner_token(cfg, p["id"])
+        if not st or not tok:
+            continue
+        write("numbers/%s-%s/index.html" % (p["id"], tok), page(
+            cfg, "أرقام " + p["name_ar"], "صفحة أرقام خاصة بهذا النشاط.", "/numbers/",
+            owner_numbers_body(cfg, p, st), noindex=True))
+        made += 1
+
     write("sitemap.xml", sitemap(cfg, cats, places, today))
 
     data = [{"id": p["id"], "n": p["name_ar"], "c": p["cat"]["slug"], "cn": p["cat"]["name"],
@@ -892,6 +970,7 @@ def main():
     (ROOT / "calls_this_week.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     print("تم بناء %d صفحة نشاط و %d صفحة تصنيف في site/ (التاريخ المرجعي %s)" % (len(places), len(cats), today))
+    print("صفحات أرقام أصحاب الأنشطة: %d" % made)
     if warnings:
         print("\nتنبيهات (%d):" % len(warnings))
         for w in warnings:
