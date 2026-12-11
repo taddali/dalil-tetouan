@@ -21,14 +21,19 @@ jobs:
         with:
           python-version: "3.12"
       - name: سحب أرقام العدّاد
-        if: ${{ secrets.STATS_ENDPOINT != '' }}
         env:
           STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
-        run: python tools/stats.py "${{ secrets.STATS_ENDPOINT }}"
+          STATS_ENDPOINT: ${{ secrets.STATS_ENDPOINT }}
+        run: |
+          if [ -n "$STATS_ENDPOINT" ]; then
+            python tools/stats.py "$STATS_ENDPOINT"
+          else
+            echo "لا يوجد عنوان عدّاد بعد — نتابع بلا أرقام"
+          fi
       - name: بناء الموقع
-        run: python build.py
         env:
           NUMBERS_SECRET: ${{ secrets.NUMBERS_SECRET }}
+        run: python build.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
