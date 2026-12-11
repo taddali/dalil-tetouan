@@ -149,5 +149,6 @@
     }
   ],
   "counter_endpoint": "",
-  "numbers_secret": ""
+  "numbers_secret": "",
+  "counter_key": ""
 }
