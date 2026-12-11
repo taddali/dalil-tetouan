@@ -309,3 +309,8 @@ bdi.nw{white-space:nowrap}
   .nav a[href$="/about/"]{display:none}
   .nav-cta{padding:6px 10px;font-size:.8rem}
 }
+@media (max-width:639px){
+  .nav{gap:0}
+  .nav a{padding:6px 7px;font-size:.82rem}
+  .lbl-long{display:none}
+}
