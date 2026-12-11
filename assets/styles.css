@@ -305,3 +305,7 @@ bdi.nw{white-space:nowrap}
 .gcall{display:flex;flex-wrap:wrap;gap:var(--s2)}
 .prose .btn{vertical-align:middle}
 @media (max-width:639px){.hero-sm .hero-in{padding:var(--s5) 0}.cta-panel{gap:var(--s3)}}
+@media (max-width:639px){
+  .nav a[href$="/about/"]{display:none}
+  .nav-cta{padding:6px 10px;font-size:.8rem}
+}
