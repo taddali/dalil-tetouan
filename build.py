@@ -277,7 +277,7 @@ def base_path(cfg):
 
 def nav_items(cfg):
     return [("/", "الرئيسية"), ("/search/", "الأنشطة"), ("/offers/", "العروض"),
-            ("/garde/", "حراسة الصيدليات"), ("/about/", "عن الدليل")]
+            ("/garde/", 'حراسة <span class="lbl-long">الصيدليات</span>'), ("/about/", "عن الدليل")]
 
 
 def page(cfg, title, desc, path, body, ld=None, noindex=False, body_class=""):
