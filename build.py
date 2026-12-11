@@ -287,7 +287,9 @@ def page(cfg, title, desc, path, body, ld=None, noindex=False, body_class=""):
     if ld:
         head_ld = '<script type="application/ld+json">%s</script>\n' % json.dumps(ld, ensure_ascii=False)
     robots = '<meta name="robots" content="noindex">\n' if noindex else ""
-    nav = "".join('<a href="%s%s/">%s</a>' % (bp, "" if href == "/" else href.rstrip("/"), esc(label))
+    nav = "".join('<a class="nav-%s" href="%s%s/">%s</a>'
+                  % (href.strip("/").replace("/", "-") or "home", bp,
+                     "" if href == "/" else href.rstrip("/"), label)
                   for href, label in nav_items(cfg))
     email = cfg.get("contact_email", "").strip()
     mail_link = ('<a href="mailto:%s">%s</a>' % (esc(email), esc(email))) if email else "<span>—</span>"
