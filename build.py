@@ -41,6 +41,7 @@ DEFAULT_CFG = {
     "stale_after_days": 90,
     "weekly_call_budget": 9,
     "counter_endpoint": "",
+    "counter_key": "",
     "numbers_secret": "",
     "garde_phone": "",
     "garde_phone_display": "",
@@ -318,7 +319,7 @@ def page(cfg, title, desc, path, body, ld=None, noindex=False, body_class=""):
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{bp}/assets/styles.css">
 {head_ld}</head>
-<body class="{esc(body_class)}" data-counter="{esc(cfg.get("counter_endpoint", ""))}">
+<body class="{esc(body_class)}" data-counter="{esc(cfg.get("counter_endpoint", ""))}" data-counter-key="{esc(cfg.get("counter_key", ""))}">
 <a class="skip" href="#main">تجاوز إلى المحتوى</a>
 <header class="site-head">
   <div class="wrap head-in">
