@@ -314,3 +314,10 @@ bdi.nw{white-space:nowrap}
   .nav a{padding:6px 7px;font-size:.82rem}
   .lbl-long{display:none}
 }
+@media (max-width:639px){
+  .nav a.nav-home,.nav a.nav-about{display:none}
+  .nav a{padding:6px 6px;font-size:.8rem}
+  .nav-cta{padding:6px 9px}
+  .brand-txt b{font-size:.95rem}
+  .brand-mark{width:34px;height:34px}
+}
