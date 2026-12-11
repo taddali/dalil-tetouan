@@ -175,7 +175,8 @@
       if (!a) return;
       var b = a.getAttribute('data-biz'), t = a.getAttribute('data-evt');
       if (!b || !t) return;
-      var body = JSON.stringify({ b: b, t: t });
+      var key = document.body.getAttribute('data-counter-key') || '';
+      var body = JSON.stringify({ b: b, t: t, k: key });
       try {
         if (navigator.sendBeacon) {
           navigator.sendBeacon(ep.replace(/\/$/, '') + '/hit', new Blob([body], { type: 'text/plain;charset=UTF-8' }));
